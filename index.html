@@ -23,6 +23,7 @@ h1{font-size:20px;font-weight:800;color:var(--am)}
 .b{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;padding:8px 18px;border-radius:99px;border:1px solid #3a3a3a;background:var(--pan2);font-weight:700;font-size:14px;text-decoration:none;color:var(--tx)}
 .b:hover{border-color:var(--am);color:var(--am)}.b:disabled{opacity:.5;cursor:default}
 .b.p{background:linear-gradient(90deg,var(--am2),var(--am));color:#0a0a0a;border-color:transparent}.b.p:hover{filter:brightness(1.08);color:#0a0a0a}
+.b.mal{color:var(--mal)}.b.mal:hover{border-color:var(--mal);color:var(--mal)}.b.elim{background:#b3301a;border-color:#b3301a;color:#fff}.b.elim:hover{background:#cf3b22;color:#fff}
 .b.falta{border-style:dashed;color:var(--am)}
 input:not([type=checkbox]):not([type=file]),select,textarea{width:100%;min-height:44px;padding:9px 13px;border-radius:10px;border:1px solid #555;background:#101010}
 ::placeholder{color:#8f8f8f}
@@ -105,6 +106,8 @@ input[type=file]{width:100%;padding:8px 0}input[type=file]::file-selector-button
   <label class="w ck"><input id="rConf" type="checkbox"> Tiene datos personales o confidenciales</label>
 </div><p class="err" role="alert" hidden></p><div class="pie"><button type="button" class="b iz" id="rArch"></button><button type="button" class="b" data-x>Cancelar</button><button class="b p">Guardar</button></div></form></dialog>
 
+<dialog id="dx" class="chico" aria-labelledby="xT"><form id="fx"><h2 id="xT"></h2><p>Se borra para siempre de esta página y no se puede deshacer. Si solo quieres ocultarlo, usa <b>Editar</b> y luego <b>Archivar</b>.</p><p id="xQue" style="margin-top:10px;color:var(--ten)"></p><p class="err" role="alert" hidden></p><div class="pie"><button type="button" class="b" data-x>Cancelar</button><button class="b p elim">Sí, eliminar</button></div></form></dialog>
+
 <dialog id="ver" aria-labelledby="vT"><div class="fila"><h2 id="vT"></h2><button class="b" id="vBaja">Descargar</button><button class="b" id="vCierra">Cerrar</button></div><div id="vista"></div></dialog>
 <div id="toast" popover="manual" role="status"></div>
 <script>
@@ -174,7 +177,7 @@ function boton(r) {
   return seguro(r.url) ? el('a', { className: 'b p', href: r.url, target: '_blank', rel: 'noopener noreferrer', textContent: t + ' ↗', ariaLabel: `${t}: ${r.nombre}` }) : null;
 }
 const filaR = r => el('div', { className: 'rec' }, el('div', {}, el('strong', { textContent: r.nombre }), el('p', { textContent: [r.periodo, fecha(r.fecha), r.archivoNombre, r.confidencial === 'si' && 'Confidencial'].filter(Boolean).join(' · ') }), r.nota && el('p', { textContent: r.nota })),
-  el('div', { className: 'acc' }, boton(r), D.edita && el('button', { className: 'b', textContent: 'Editar', ariaLabel: 'Editar ' + r.nombre, onclick: () => formR(r) })));
+  el('div', { className: 'acc' }, boton(r), D.edita && el('button', { className: 'b', textContent: 'Editar', ariaLabel: 'Editar ' + r.nombre, onclick: () => formR(r) }), D.edita && el('button', { className: 'b mal', textContent: 'Eliminar', ariaLabel: 'Eliminar ' + r.nombre, onclick: () => formX(r) })));
 function detalle(id) {
   const c = D.clientes.find(x => x.id === id); if (!c) { abierto = ''; $('det').close(); return }
   abierto = id; const rs = recs(id).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')), v = rs.filter(vivo), arch = rs.filter(r => !vivo(r));
@@ -182,7 +185,7 @@ function detalle(id) {
     el('div', { className: 'dcue' }, Object.entries(CLASES).flatMap(([k, [t]]) => { const l = v.filter(r => r.clase === k); return l.length ? [el('h3', { textContent: t }), ...l.map(filaR)] : [] }),
       !v.length && el('div', { className: 'nada' }, el('h2', { textContent: 'Todavía sin informes' })),
       arch.length > 0 && el('details', {}, el('summary', { textContent: `Archivados (${arch.length})`, style: 'padding:14px 0;cursor:pointer' }), ...arch.map(filaR)),
-      D.edita && el('div', { className: 'pie' }, el('button', { className: 'b iz', textContent: 'Editar cliente', onclick: () => formC(c) }), el('button', { className: 'b p', textContent: 'Agregar informe, hoja o archivo', onclick: () => formR() }))));
+      D.edita && el('div', { className: 'pie' }, el('button', { className: 'b', textContent: 'Editar cliente', onclick: () => formC(c) }), el('button', { className: 'b mal iz', textContent: 'Eliminar cliente', onclick: () => formX(c, true) }), el('button', { className: 'b p', textContent: 'Agregar informe, hoja o archivo', onclick: () => formR() }))));
   if (!$('det').open) $('det').showModal();
 }
 $('det').onclose = () => abierto = '';
@@ -194,7 +197,7 @@ async function enviar(f, fn) {
   if (f.dataset.oc) return; f.dataset.oc = 1; err(f); const bs = [...f.querySelectorAll('button')], p = f.querySelector('.b.p'), t = p.textContent; bs.forEach(b => b.disabled = true); p.textContent = 'Un momento…';
   try { await fn() } catch (e) { err(f, e.message) } finally { delete f.dataset.oc; bs.forEach(b => b.disabled = false); p.textContent = t }
 }
-for (const d of [$('dc'), $('dr')]) { d.querySelector('[data-x]').onclick = () => d.close(); d.oncancel = e => { if (d.firstElementChild.dataset.oc) e.preventDefault() } }
+for (const d of [$('dc'), $('dr'), $('dx')]) { d.querySelector('[data-x]').onclick = () => d.close(); d.oncancel = e => { if (d.firstElementChild.dataset.oc) e.preventDefault() } }
 const poner = (t, x) => { const i = D[t].findIndex(y => y.id === x.id); i < 0 ? D[t].push(x) : D[t][i] = x; turno++; redibujar() };
 async function archivar(tabla, x, cerrar) {
   const fn = tabla === 'clientes' ? 'guardarCliente' : 'guardarRecurso', v = vivo(x), pon = async a => poner(tabla, await api(fn, { ...x, archivado: a }));
@@ -233,6 +236,18 @@ function formR(r) {
   $('rAct').textContent = r?.archivo ? `Guardado: ${r.archivoNombre}. Elige otro solo si quieres reemplazarlo.` : 'HTML, Excel, PDF, Word, imagen u otro, hasta 10 MB.';
   $('rArch').hidden = !r; $('rArch').textContent = r && !vivo(r) ? 'Restaurar' : 'Archivar'; verClase(); $('dr').showModal();
 }
+let edX = null, xCli = false;
+function formX(r, cli = false) {
+  edX = r; xCli = cli; err($('fx')); $('xT').textContent = `¿Eliminar «${r.nombre}»?`;
+  const n = cli ? recs(r.id).length : 0;
+  $('xQue').textContent = cli ? (n ? `Se borra el cliente con su logo y ${n === 1 ? 'el elemento que tiene' : 'los ' + n + ' elementos que tiene'}, incluidos los archivados y los archivos subidos. Los informes y hojas originales no se borran.` : 'Se borra el cliente con su logo. No tiene informes ni archivos.') : r.archivo ? 'También se borra la copia guardada del archivo ' + r.archivoNombre + '.' : r.clase === 'Archivo' ? '' : 'Solo se quita de aquí: el informe o la hoja original no se borra.';
+  $('dx').showModal(); $('dx').querySelector('[data-x]').focus();
+}
+$('fx').onsubmit = e => { e.preventDefault(); enviar($('fx'), async () => {
+  const id = edX.id, cli = xCli; await api(cli ? 'borrarCliente' : 'borrarRecurso', id); $('dx').close();
+  if (cli) { D.clientes = D.clientes.filter(c => c.id !== id); D.recursos = D.recursos.filter(r => r.cliente !== id) } else D.recursos = D.recursos.filter(r => r.id !== id);
+  turno++; redibujar(); toast('Eliminado');
+}) };
 const b64 = f => new Promise((ok, no) => { const l = new FileReader(); l.onload = () => ok(l.result.split(',')[1] || ''); l.onerror = () => no(Error('No pude leer el archivo.')); l.readAsDataURL(f) });
 $('fr').onsubmit = e => { e.preventDefault(); enviar($('fr'), async () => {
   const clase = $('rClase').value, f = clase === 'Archivo' ? $('rFile').files[0] : null, url = clase === 'Archivo' ? '' : $('rUrl').value.trim(), nombre = $('rNombre').value.trim() || f?.name.replace(/\.[^.]+$/, '');
